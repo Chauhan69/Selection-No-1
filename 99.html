@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Selection No 1</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: #f3f4f6;
+      color: #111827;
+    }
+    .app-header {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: #ffffff;
+      padding: 14px 16px;
+      font-size: 20px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .app-header .title {
+      flex: 1;
+      text-align: center;
+    }
+    .content-wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 12px 14px 24px 14px;
+    }
+    .heading-text {
+      margin: 0 0 12px 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: #111827;
+    }
+    .card {
+      background: #ffffff;
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+      margin-bottom: 12px;
+    }
+    .test-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .btn {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    .btn-exit {
+      background: #dc2626;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+    .btn-submit {
+      width: 100%;
+      background: #16a34a;
+      padding: 14px;
+      font-size: 16px;
+    }
+    .timer-bar {
+      background: #fef3c7;
+      color: #92400e;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .option-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: #f9fafb;
+      color: #1f2937;
+      border: 1px solid #d1d5db;
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 8px;
+      font-weight: 400;
+      white-space: normal;
+    }
+    .option-btn.selected {
+      background: #dbeafe;
+      border-color: #2563eb;
+      font-weight: 600;
+    }
+    .correct { background: #dcfce7 !important; border-color: #16a34a !important; }
+    .wrong { background: #fee2e2 !important; border-color: #dc2626 !important; }
+    .hide { display: none !important; }
+    .test-frame {
+      width: 100%;
+      min-height: 88vh;
+      border: none;
+      display: block;
+      background: #ffffff;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="app-header">
+    <span class="title">🏆 Selection No 1</span>
+    <button id="exitBtn" class="btn btn-exit hide" onclick="location.reload()">Exit Test</button>
+  </header>
+
+  <div id="frameArea" class="hide"></div>
+
+  <main id="mainArea" class="content-wrap">
+    <section id="homeView">
+      <h2 class="heading-text">Available Mock Tests</h2>
+      <div id="testsContainer"></div>
+    </section>
+
+    <section id="examView" class="hide">
+      <div class="timer-bar">
+        <span id="activeTitle">Test</span>
+        <span>⏱️ <span id="clockText">00:00</span></span>
+      </div>
+      <div id="questionList"></div>
+      <button class="btn btn-submit" onclick="finishExam()">✅ Submit Test</button>
+    </section>
+
+    <section id="resultView" class="hide">
+      <div class="card" style="text-align:center;">
+        <h2 style="margin-top:0;">📊 Aapka Result</h2>
+        <h1 id="scoreText" style="color:#2563eb; margin:10px 0;">0</h1>
+        <p id="summaryText"></p>
+        <button class="btn" onclick="location.reload()">🏠 Home par Wapas Jaayein</button>
+      </div>
+      <h3 class="heading-text">Answer Key & Solutions</h3>
+      <div id="solutionList"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBlitMYp80-p09SoMa03aP1RbiL-ui_1QE",
+      authDomain: "selection-no-1.firebaseapp.com",
+      projectId: "selection-no-1",
+      storageBucket: "selection-no-1.firebasestorage.app",
+      messagingSenderId: "493841108626",
+      appId: "1:493841108626:web:9ac36f0b1d907fc567e04b",
+      measurementId: "G-X8X74TNDSG"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let testsData = [];
+    let activeTest = null;
+    let chosenAnswers = {};
+    let countdown = null;
+
+    async function loadMockTests() {
+      const box = document.getElementById("testsContainer");
+      try {
+        const snap = await getDocs(collection(db, "mock_tests"));
+        testsData = [];
+        box.innerHTML = "";
+
+        snap.forEach((docItem) => {
+          const item = docItem.data();
+          testsData.push(item);
+          const index = testsData.length - 1;
+          const info = item.type === "html"
+            ? "📝 Full Interactive Mock Test"
+            : `📝 ${item.questions.length} Prashn • ⏱️ ${item.duration} Min • (+${item.pos} / -${item.neg})`;
+
+          box.innerHTML += `
+            <div class="card test-row">
+              <div>
+                <div style="font-size:17px; font-weight:700;">${item.title}</div>
+                <div style="font-size:13px; color:#4b5563; margin-top:4px;">${info}</div>
+              </div>
+              <button class="btn" onclick="openTest(${index})">Start Test</button>
+            </div>`;
+        });
+
+        if (testsData.length === 0) {
+          box.innerHTML = "<div class='card'>Abhi koi mock test upload nahi kiya gaya hai.</div>";
+        }
+      } catch (err) {
+        box.innerHTML = "<div class='card'>Tests load nahi ho paye. Internet ya Firestore rules check karein.</div>";
+      }
+    }
+
+    window.openTest = (index) => {
+      activeTest = testsData[index];
+      if (activeTest.type === "html") {
+        document.getElementById("mainArea").classList.add("hide");
+        document.getElementById("exitBtn").classList.remove("hide");
+        const frameArea = document.getElementById("frameArea");
+        frameArea.classList.remove("hide");
+        frameArea.innerHTML = `<iframe class="test-frame" id="examFrame"></iframe>`;
+        document.getElementById("examFrame").srcdoc = activeTest.htmlContent;
+        return;
+      }
+
+      chosenAnswers = {};
+      document.getElementById("homeView").classList.add("hide");
+      document.getElementById("examView").classList.remove("hide");
+      document.getElementById("activeTitle").innerText = activeTest.title;
+
+      const qBox = document.getElementById("questionList");
+      qBox.innerHTML = "";
+      activeTest.questions.forEach((qItem, qIdx) => {
+        let opts = "";
+        qItem.options.forEach((opt, oIdx) => {
+          opts += `<button class="option-btn" id="opt_${qIdx}_${oIdx}" onclick="pickAnswer(${qIdx}, ${oIdx})">${["A","B","C","D"][oIdx]}. ${opt}</button>`;
+        });
+        qBox.innerHTML += `<div class="card"><b>Q${qIdx + 1}. ${qItem.q}</b><div style="margin-top:10px;">${opts}</div></div>`;
+      });
+
+      let secLeft = activeTest.duration * 60;
+      countdown = setInterval(() => {
+        const mins = Math.floor(secLeft / 60);
+        const secs = secLeft % 60;
+        document.getElementById("clockText").innerText = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+        if (secLeft <= 0) {
+          clearInterval(countdown);
+          finishExam();
+        }
+        secLeft--;
+      }, 1000);
+    };
+
+    window.pickAnswer = (qIdx, oIdx) => {
+      chosenAnswers[qIdx] = oIdx;
+      for (let i = 0; i < 4; i++) {
+        document.getElementById(`opt_${qIdx}_${i}`).classList.remove("selected");
+      }
+      document.getElementById(`opt_${qIdx}_${oIdx}`).classList.add("selected");
+    };
+
+    window.finishExam = () => {
+      clearInterval(countdown);
+      document.getElementById("examView").classList.add("hide");
+      document.getElementById("resultView").classList.remove("hide");
+
+      let marks = 0, right = 0, wrong = 0, skipped = 0;
+      const solBox = document.getElementById("solutionList");
+      solBox.innerHTML = "";
+
+      activeTest.questions.forEach((qItem, idx) => {
+        const ans = chosenAnswers[idx];
+        if (ans === undefined) skipped++;
+        else if (ans === qItem.ans) { right++; marks += activeTest.pos; }
+        else { wrong++; marks -= activeTest.neg; }
+
+        let opts = "";
+        qItem.options.forEach((opt, oIdx) => {
+          let cls = "option-btn";
+          if (oIdx === qItem.ans) cls += " correct";
+          else if (oIdx === ans && ans !== qItem.ans) cls += " wrong";
+          opts += `<div class="${cls}">${["A","B","C","D"][oIdx]}. ${opt}</div>`;
+        });
+
+        solBox.innerHTML += `
+          <div class="card">
+            <b>Q${idx + 1}. ${qItem.q}</b>
+            ${opts}
+            ${qItem.sol ? `<div style="margin-top:8px; color:#1e40af; font-size:14px;"><b>Solution:</b> ${qItem.sol}</div>` : ""}
+          </div>`;
+      });
+
+      document.getElementById("scoreText").innerText = `${marks.toFixed(2)} Marks`;
+      document.getElementById("summaryText").innerText = `✅ Sahi: ${right} | ❌ Galat: ${wrong} | ⏭️ Chhode: ${skipped}`;
+      window.scrollTo(0, 0);
+    };
+
+    loadMockTests();
+  </script>
+</body>
+</html>
